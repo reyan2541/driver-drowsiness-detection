@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+
+# Data & models (large files)
+data/raw/
+data/processed/
+data/cropped/
+*.zip
+*.tar.gz
+
+# Keep structure placeholders
+!data/.gitkeep
+!models/.gitkeep
+!results/.gitkeep
+
+# Generated / local-only
+overleaf_capstone_report.zip
+assets/playback_*.wav
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+.Desktop.ini
+
+# Secrets
+.env
+kaggle.json
+
+# Logs
+*.log
