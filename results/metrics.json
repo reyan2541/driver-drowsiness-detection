@@ -1,0 +1,17 @@
+{
+  "accuracy": 0.9875,
+  "f1_macro": 0.9875,
+  "classification_report": "              precision    recall  f1-score   support\n\n       Awake       0.97      1.00      0.98       240\n      Drowsy       1.00      0.97      0.98       240\n     Yawning       1.00      1.00      1.00       240\n\n    accuracy                           0.99       720\n   macro avg       0.99      0.99      0.99       720\nweighted avg       0.99      0.99      0.99       720\n",
+  "train_size": 2880,
+  "val_size": 720,
+  "class_names": [
+    "Awake",
+    "Drowsy",
+    "Yawning"
+  ],
+  "class_distribution": {
+    "Awake": 13482,
+    "Drowsy": 33444,
+    "Yawning": 1500
+  }
+}
