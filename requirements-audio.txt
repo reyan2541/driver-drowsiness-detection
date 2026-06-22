@@ -1,0 +1,5 @@
+# Optional: only needed to regenerate alert audio locally
+# pip install -r requirements-audio.txt
+edge-tts>=6.1.0
+pyttsx3>=2.90
+pydub>=0.25.0
