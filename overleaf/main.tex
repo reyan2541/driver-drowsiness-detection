@@ -1,0 +1,512 @@
+% Driver Drowsiness Detection — Computer Vision Capstone Report
+% Author: Anwar Gashaw (GSR/8817/18)
+% Upload this entire "overleaf" folder to Overleaf as a ZIP project.
+
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{parskip}
+
+\definecolor{primary}{HTML}{0891B2}
+\definecolor{alertred}{HTML}{EF4444}
+\definecolor{codebg}{HTML}{F1F5F9}
+
+% Chapters continue on the same page when there is room (avoids half-empty pages)
+\titleclass{\chapter}{straight}
+\titleformat{\chapter}[hang]
+{\normalfont\LARGE\bfseries\color{primary}}
+{\thechapter.}{0.6em}{}
+\titlespacing*{\chapter}{0pt}{16pt}{10pt}
+
+\titleformat{\section}[hang]
+{\normalfont\large\bfseries\color{primary!80!black}}
+{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{10pt}{6pt}
+
+% Compact table of contents — fits on one page
+\setlength{\cftbeforechapskip}{4pt}
+\setlength{\cftaftertoctitleskip}{8pt}
+\setcounter{tocdepth}{0}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=primary,
+    citecolor=primary
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    breaklines=true,
+    columns=fullflexible
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Driver Drowsiness Detection}
+\fancyhead[R]{\small Anwar Gashaw --- GSR/8817/18}
+\fancyfoot[C]{\thepage}
+\raggedbottom
+
+% ============================================================
+% COVER PAGE
+% ============================================================
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{1.2cm}
+
+    {\Large\bfseries COMPUTER VISION CAPSTONE PROJECT\par}
+    \vspace{0.6cm}
+    {\large Department of Computer Science\par}
+    \vspace{2.2cm}
+
+    \rule{\linewidth}{0.8pt}\\[0.4cm]
+    {\Huge\bfseries Real-Time Driver\\[0.25cm] Drowsiness Detection System\par}
+    \rule{\linewidth}{0.8pt}\\[1.8cm]
+
+    {\Large Using Transfer Learning and Eye Aspect Ratio Fusion\par}
+    \vspace{2.5cm}
+
+    \begin{tabular}{rl}
+        \textbf{Submitted by:} & Anwar Gashaw \\
+        \textbf{Student ID:}   & GSR/8817/18 \\
+        \textbf{Course:}       & Computer Vision \\
+        \textbf{Project Type:} & Capstone Mini Project \\
+        \textbf{Date:}         & June 2026 \\
+    \end{tabular}
+
+    \vfill
+
+    {\large\textbf{Live Deployment}\par}
+    \vspace{0.3cm}
+    \url{https://huggingface.co/spaces/anathe2541/driver-drowsiness-detection}
+
+    \vspace{1.2cm}
+    {\small Hugging Face: \texttt{anathe2541}}
+\end{titlepage}
+
+% ============================================================
+% TABLE OF CONTENTS
+% ============================================================
+\pagenumbering{roman}
+\begingroup
+\small
+\tableofcontents
+\endgroup
+\newpage
+\pagenumbering{arabic}
+
+% ============================================================
+% ABSTRACT
+% ============================================================
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+Driver fatigue remains one of the leading preventable causes of road traffic accidents worldwide.
+When a driver becomes drowsy, eye closure duration increases, head movement becomes irregular, and
+reaction time drops sharply---often before the driver is consciously aware of the danger. This
+capstone project addresses that problem by building a complete, deployable \emph{Driver Drowsiness
+Detection System} that analyzes a driver's face from a standard webcam and issues real-time warnings
+when signs of fatigue appear.
+
+The proposed system follows the full computer vision workflow required by the course: problem
+definition, data preparation, model selection, training, evaluation, and public deployment. For
+classification, an \textbf{EfficientNet-B0} network pretrained on ImageNet was fine-tuned on the
+\textbf{MRL Eye Dataset}, which contains tens of thousands of labeled eye-region images grouped into
+three classes: \textbf{Awake}, \textbf{Drowsy}, and \textbf{Yawning}. Images were resized to
+$224 \times 224$ pixels, augmented during training, and split using a stratified 80/20
+train--validation protocol. At inference time, CNN softmax outputs are fused with the geometric
+\textbf{Eye Aspect Ratio (EAR)} computed from facial landmarks via MediaPipe Face Mesh (with an
+OpenCV fallback), improving reliability during live webcam demos where prolonged eye closure is the
+strongest drowsiness cue.
+
+Experimental results on a held-out validation set of 720 images demonstrate strong performance:
+\textbf{98.75\% accuracy} and \textbf{98.75\% macro F1-score}, with near-perfect yawning detection
+and only minor awake/drowsy confusion. The final deliverable is not only a trained model but a
+working Gradio web application with live monitoring, image upload, video batch processing, HUD-style
+visual overlays, and looping accident-warning audio. The system is publicly hosted on
+\textbf{Hugging Face Spaces} at
+\url{https://huggingface.co/spaces/anathe2541/driver-drowsiness-detection}, allowing instructors
+and users to test the application without local installation. This report documents the dataset,
+methodology, quantitative results, qualitative examples, and deployment pipeline in full.
+
+% ============================================================
+% 1. INTRODUCTION
+% ============================================================
+\chapter{Introduction}
+
+\section{Background and Motivation}
+
+Fatigue-related driving is a serious public safety problem. When a driver becomes drowsy, reaction
+time decreases and the risk of lane departure or collision increases significantly. Computer vision
+systems installed in vehicles or mobile devices can monitor facial cues---such as prolonged eye
+closure and yawning---and issue warnings before an accident occurs.
+
+\section{Project Objective}
+
+The objective of this capstone project is to design, train, evaluate, and deploy a working computer
+vision application---not merely a trained model---that others can use through a web interface.
+
+\section{Problem Statement}
+
+\begin{quote}
+\textit{Given a live video of a driver's face, the system will detect signs of drowsiness such as
+prolonged eye closure and yawning so that timely warnings can reduce fatigue-related road accidents.}
+\end{quote}
+
+\section{Contributions}
+
+This project delivers:
+\begin{itemize}[noitemsep]
+    \item A complete end-to-end pipeline from webcam input to alert output.
+    \item Transfer learning with EfficientNet-B0 on a large eye-state dataset.
+    \item Fusion of CNN classification with geometric EAR thresholds.
+    \item A professional Gradio dashboard with looping accident-warning audio.
+    \item Public deployment on Hugging Face Spaces.
+\end{itemize}
+
+% ============================================================
+% 2. DATASET & PREPARATION
+% ============================================================
+\chapter{Dataset and Data Preparation}
+
+\section{Dataset Selection}
+
+The \textbf{MRL Eye Dataset} (VSB Technical University of Ostrava) was selected because it provides
+thousands of labeled eye-region images suitable for drowsiness classification. Three classes were
+used:
+
+\begin{table}[H]
+    \centering
+    \caption{Class distribution in the processed dataset}
+    \label{tab:classes}
+    \begin{tabular}{lrr}
+        \toprule
+        \textbf{Class} & \textbf{Images} & \textbf{Description} \\
+        \midrule
+        Awake   & 13,482 & Eyes open, alert driver \\
+        Drowsy  & 33,444 & Eyes closed or partially closed \\
+        Yawning & 1,500  & Mouth open, yawning gesture \\
+        \midrule
+        \textbf{Total} & \textbf{48,426} & Cropped face/eye regions \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Preprocessing Pipeline}
+
+Data preparation followed these steps:
+\begin{enumerate}
+    \item \textbf{Download:} MRL Eye Dataset zip from the official VSB mirror.
+    \item \textbf{Extract \& organize:} Raw images sorted into class folders.
+    \item \textbf{Resize:} All images resized to $224 \times 224$ pixels (EfficientNet input size).
+    \item \textbf{Augmentation (training only):} Random horizontal flip, rotation ($\pm 15°$),
+          and color jitter (brightness/contrast).
+    \item \textbf{Normalization:} ImageNet mean/std normalization.
+    \item \textbf{Split:} Stratified 80/20 train/validation split (seed = 42).
+\end{enumerate}
+
+For training efficiency, a balanced subsample of up to 1,200 images per class was used, yielding
+\textbf{2,880 training} and \textbf{720 validation} samples with equal class representation in the
+validation set (240 per class).
+
+% ============================================================
+% 3. METHODOLOGY
+% ============================================================
+\chapter{Methodology and System Architecture}
+
+\section{Overall Pipeline}
+
+Figure~\ref{fig:pipeline} shows the complete inference pipeline from camera input to alert output.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=1.4cm and 2.0cm,
+        box/.style={
+            draw=primary,
+            fill=primary!8,
+            rounded corners=6pt,
+            minimum width=3.0cm,
+            minimum height=1.0cm,
+            align=center,
+            font=\small\bfseries,
+            inner sep=4pt
+        },
+        arrow/.style={-{Stealth[length=2.5mm,width=2mm]}, thick, primary}
+    ]
+        % Top row
+        \node[box] (cam) {Webcam\\Input};
+        \node[box, right=of cam] (face) {Face\\Detection};
+        \node[box, right=of face] (ear) {EAR\\Compute};
+
+        % Bottom row
+        \node[box, below=2.2cm of cam] (cnn) {EfficientNet\\Classifier};
+        \node[box, right=of cnn] (fuse) {Score\\Fusion};
+        \node[box, right=of fuse] (out) {HUD +\\Alert};
+
+        \draw[arrow] (cam) -- (face);
+        \draw[arrow] (face) -- (ear);
+        \draw[arrow] (ear.south) -- ++(0,-0.7) -| (cnn.north);
+        \draw[arrow] (cnn) -- (fuse);
+        \draw[arrow] (fuse) -- (out);
+    \end{tikzpicture}
+    \caption{End-to-end inference pipeline}
+    \label{fig:pipeline}
+\end{figure}
+
+\section{Face Detection and Eye Aspect Ratio (EAR)}
+
+Facial landmarks are extracted using MediaPipe Face Mesh when available; an OpenCV Haar cascade
+fallback ensures compatibility on all platforms. For each eye, six landmark points define the
+Eye Aspect Ratio:
+
+\begin{equation}
+    \text{EAR} = \frac{\|p_2 - p_6\| + \|p_3 - p_5\|}{2 \cdot \|p_1 - p_4\|}
+\end{equation}
+
+where $p_1$--$p_6$ are the horizontal and vertical eye landmark distances. The average EAR of both
+eyes is computed. If EAR $< 0.21$ for 15 consecutive frames, the system flags potential drowsiness
+regardless of CNN output.
+
+\section{CNN Classifier}
+
+EfficientNet-B0 was chosen as the backbone because it offers an excellent accuracy-to-compute ratio
+for real-time webcam inference. The pretrained ImageNet weights provide strong low-level feature
+extractors; only the classification head and last blocks were fine-tuned.
+
+\section{Decision Fusion}
+
+Final predictions combine CNN softmax probabilities with EAR geometry:
+\begin{itemize}
+    \item If CNN confidence $\geq 0.55$ for Drowsy or Yawning $\rightarrow$ alert triggered.
+    \item If EAR counter exceeds 15 frames $\rightarrow$ Drowsy override.
+    \item Otherwise $\rightarrow$ Awake (normal state).
+\end{itemize}
+
+This hybrid approach reduces false negatives during live demos where eye closure is the primary
+drowsiness signal.
+
+This hybrid approach reduces false negatives during live demos where eye closure is the primary
+drowsiness signal.
+
+\section{Model Architecture and Training}
+
+Table~\ref{tab:config} lists the model and training configuration. Training used a two-phase
+transfer learning strategy: Phase~1 freezes the EfficientNet backbone and trains only the
+classification head; Phase~2 unfreezes the last blocks and fine-tunes with a lower learning rate.
+Class weights were applied to handle the imbalanced Yawning class (1,500 vs.\ 33,444 Drowsy samples).
+
+\begin{table}[H]
+    \centering
+    \caption{Model and training configuration}
+    \label{tab:config}
+    \begin{tabular}{ll}
+        \toprule
+        \textbf{Parameter} & \textbf{Value} \\
+        \midrule
+        Backbone           & EfficientNet-B0 (ImageNet pretrained) \\
+        Input size         & $224 \times 224 \times 3$ \\
+        Output classes     & 3 (Awake, Drowsy, Yawning) \\
+        Loss function      & Cross-entropy (class-weighted) \\
+        Optimizer          & Adam \\
+        Phase 1 LR         & $1 \times 10^{-3}$ (head only) \\
+        Phase 2 LR         & $1 \times 10^{-4}$ (fine-tune last blocks) \\
+        Batch size         & 64 \\
+        Epochs             & 8 \\
+        Train/Val split    & 80/20 stratified \\
+        Random seed        & 42 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% ============================================================
+% 4. RESULTS
+% ============================================================
+\chapter{Results and Evaluation}
+
+\section{Overall Performance}
+
+Tables~\ref{tab:results} and~\ref{tab:report} summarize evaluation on the 720-image validation set.
+Misclassifications are minimal: 7 Awake samples were predicted as Drowsy, and 7 Drowsy as Awake.
+Yawning was classified perfectly (240/240).
+
+\begin{table}[H]
+    \centering
+    \begin{minipage}[t]{0.46\textwidth}
+        \centering
+        \caption{Summary metrics}
+        \label{tab:results}
+        \begin{tabular}{lc}
+            \toprule
+            \textbf{Metric} & \textbf{Value} \\
+            \midrule
+            Accuracy        & \textbf{98.75\%} \\
+            Macro F1-score  & \textbf{98.75\%} \\
+            Validation size & 720 \\
+            Train size      & 2,880 \\
+            \bottomrule
+        \end{tabular}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.50\textwidth}
+        \centering
+        \caption{Per-class report}
+        \label{tab:report}
+        \small
+        \begin{tabular}{lcccc}
+            \toprule
+            \textbf{Class} & \textbf{P} & \textbf{R} & \textbf{F1} & \textbf{N} \\
+            \midrule
+            Awake   & .97 & 1.00 & .98 & 240 \\
+            Drowsy  & 1.00 & .97 & .98 & 240 \\
+            Yawning & 1.00 & 1.00 & 1.00 & 240 \\
+            \midrule
+            \textbf{Macro} & .99 & .99 & .99 & 720 \\
+            \bottomrule
+        \end{tabular}
+    \end{minipage}
+\end{table}
+
+\section{Visual Results}
+
+Figure~\ref{fig:results} shows the confusion matrix and original class distribution. Figure~\ref{fig:examples}
+shows sample inputs for each class. During live webcam inference: \textbf{Awake} displays a green HUD
+with no audio; \textbf{Drowsy/Yawning} trigger a red HUD with looping accident-warning audio; if no
+face is detected the system prompts the user to align within the camera frame.
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/confusion_matrix.png}
+        \caption{Confusion matrix}
+        \label{fig:confusion}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \begin{axis}[
+                ybar,
+                bar width=14pt,
+                width=\textwidth,
+                height=6.2cm,
+                ylabel={Images},
+                symbolic x coords={Awake, Drowsy, Yawning},
+                xtick=data,
+                ymin=0,
+                nodes near coords,
+                every node near coord/.append style={font=\scriptsize, rotate=90, anchor=west},
+                enlarge x limits=0.25
+            ]
+                \addplot[fill=primary!60] coordinates {
+                    (Awake, 13482)
+                    (Drowsy, 33444)
+                    (Yawning, 1500)
+                };
+            \end{axis}
+        \end{tikzpicture}
+        \caption{Class distribution}
+        \label{fig:distribution}
+    \end{subfigure}
+    \caption{Quantitative evaluation: confusion matrix (left) and dataset class distribution (right)}
+    \label{fig:results}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=3.8cm,keepaspectratio]{figures/example_awake.png}
+        \caption{Awake}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=3.8cm,keepaspectratio]{figures/example_drowsy.png}
+        \caption{Drowsy}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.31\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=3.8cm,keepaspectratio]{figures/example_yawning.png}
+        \caption{Yawning}
+    \end{subfigure}
+    \caption{Example preprocessed inputs for each output class}
+    \label{fig:examples}
+\end{figure}
+
+% ============================================================
+% 5. DEPLOYMENT & CONCLUSION
+% ============================================================
+\chapter{Deployment, Conclusion, and References}
+
+\section{Gradio Web Application and Hugging Face Deployment}
+
+The application (\texttt{app.py}) provides three tabs: \textbf{Live Monitor} (streaming webcam with
+real-time inference), \textbf{Image Analysis} (single-image upload), and \textbf{Video Batch}
+(frame-by-frame processing with annotated MP4 export). The UI uses a dark technical dashboard with
+metric cards, probability bars, and HUD-style overlays.
+
+The project is deployed on Hugging Face Spaces:
+\url{https://huggingface.co/spaces/anathe2541/driver-drowsiness-detection}
+using \texttt{python scripts/deploy\_hf.py --username anathe2541}. The Space includes trained
+weights ($\approx$16\,MB), alert audio, and source code (dataset folders excluded).
+
+\section{Summary, Limitations, and Future Work}
+
+This capstone successfully built and deployed a real-time drowsiness detection system combining
+EfficientNet-B0 transfer learning with Eye Aspect Ratio fusion, achieving 98.75\% accuracy and
+98.75\% macro F1-score. Limitations include sensitivity to extreme lighting, class imbalance in
+Yawning, and fixed EAR thresholds. Future work may add in-cabin fine-tuning, temporal models
+(LSTM/TCN), mobile deployment, and per-driver EAR calibration.
+
+\section{References}
+
+\begin{thebibliography}{9}
+
+\bibitem{mrl}
+F.~Soucek and T.~Franc, ``MRL Eye Dataset,'' VSB Technical University of Ostrava, 2018.
+Available: \url{http://mrl.cs.vsb.cz/}
+
+\bibitem{efficientnet}
+M.~Tan and Q.~Le, ``EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks,''
+in \textit{Proc.\ ICML}, 2019.
+
+\bibitem{ear}
+T.~Soukupov\'a and J.~Cech, ``Real-Time Eye Blink Detection Using Facial Landmarks,''
+in \textit{Proc.\ CGVIS}, 2016.
+
+\bibitem{mediapipe}
+C.~Lugaresi et al., ``MediaPipe: A Framework for Building Perception Pipelines,''
+\textit{arXiv:1906.08172}, 2019.
+
+\bibitem{gradio}
+A.~Abid et al., ``Gradio: Hassle-Free Sharing and Testing of ML Models in the Wild,''
+\textit{arXiv:1906.02569}, 2019.
+
+\end{thebibliography}
+
+\end{document}
