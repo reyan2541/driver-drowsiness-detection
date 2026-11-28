@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white" alt="PyTorch"/>
   <img src="https://img.shields.io/badge/OpenCV-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white" alt="OpenCV"/>
   <img src="https://img.shields.io/badge/MediaPipe-0097A7?style=for-the-badge&logo=google&logoColor=white" alt="MediaPipe"/>
-  <img src="https://img.shields.io/badge/Accuracy-98.75%-0f766e?style=for-the-badge" alt="Accuracy"/>
+  <img src="https://img.shields.io/badge/Accuracy-98.75%25-0f766e?style=for-the-badge" alt="Accuracy"/>
   <img src="https://img.shields.io/badge/License-MIT-16a34a?style=for-the-badge" alt="License"/>
 </p>
 
